@@ -1,0 +1,560 @@
+{
+  "info": {
+    "_postman_id": "a1b2c3d4-aa01-4000-8000-000000000001",
+    "name": "AA01 - Seguridad Distribuida (Tuquinga Luis)",
+    "description": "Colección de pruebas para los microservicios Auth.Api (5100), Usuarios.Api (5200) y Notificaciones.Api (5300).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrlAuth", "value": "http://localhost:5100" },
+    { "key": "baseUrlUsuarios", "value": "http://localhost:5200" },
+    { "key": "baseUrlNotificaciones", "value": "http://localhost:5300" },
+    { "key": "token", "value": "" },
+    { "key": "tokenAdmin", "value": "" },
+    { "key": "usuarioId", "value": "" },
+    { "key": "otroUsuarioId", "value": "00000000-0000-0000-0000-000000000000" },
+    { "key": "resetToken", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Auth.Api",
+      "item": [
+        {
+          "name": "01. Registro de usuario",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Registro exitoso (200 o 201)', function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+                  "});",
+                  "var json = pm.response.json();",
+                  "if (json && json.usuarioId) { pm.environment.set('usuarioId', json.usuarioId); }"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombres\": \"Luis\",\n  \"apellidos\": \"Tuquinga\",\n  \"email\": \"luis.prueba@correo.com\",\n  \"password\": \"Clave123!\",\n  \"confirmPassword\": \"Clave123!\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrlAuth}}/api/auth/registro",
+              "host": ["{{baseUrlAuth}}"],
+              "path": ["api", "auth", "registro"]
+            }
+          }
+        },
+        {
+          "name": "02. Login de usuario",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Login exitoso (200)', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "var json = pm.response.json();",
+                  "if (json && json.token) {",
+                  "    pm.environment.set('token', json.token);",
+                  "    pm.collectionVariables.set('token', json.token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"luis.prueba@correo.com\",\n  \"password\": \"Clave123!\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrlAuth}}/api/auth/login",
+              "host": ["{{baseUrlAuth}}"],
+              "path": ["api", "auth", "login"]
+            }
+          }
+        },
+        {
+          "name": "03. Registro duplicado (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Debe rechazar correo duplicado (400)', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombres\": \"Luis\",\n  \"apellidos\": \"Tuquinga\",\n  \"email\": \"luis.prueba@correo.com\",\n  \"password\": \"Clave123!\",\n  \"confirmPassword\": \"Clave123!\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrlAuth}}/api/auth/registro",
+              "host": ["{{baseUrlAuth}}"],
+              "path": ["api", "auth", "registro"]
+            }
+          }
+        },
+        {
+          "name": "04. Cambiar contraseña",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Contraseña cambiada (200)', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"passwordActual\": \"Clave123!\",\n  \"nuevoPassword\": \"NuevaClave456!\",\n  \"confirmPassword\": \"NuevaClave456!\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrlAuth}}/api/auth/cambiar-password",
+              "host": ["{{baseUrlAuth}}"],
+              "path": ["api", "auth", "cambiar-password"]
+            }
+          }
+        },
+        {
+          "name": "05. Recuperar contraseña",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Solicitud de recuperación procesada (200)', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"luis.prueba@correo.com\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrlAuth}}/api/auth/recuperar-password",
+              "host": ["{{baseUrlAuth}}"],
+              "path": ["api", "auth", "recuperar-password"]
+            }
+          }
+        },
+        {
+          "name": "06. Restablecer contraseña",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{resetToken}}\",\n  \"email\": \"luis.prueba@correo.com\",\n  \"nuevoPassword\": \"ClaveRestablecida789!\",\n  \"confirmPassword\": \"ClaveRestablecida789!\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrlAuth}}/api/auth/restablecer-password",
+              "host": ["{{baseUrlAuth}}"],
+              "path": ["api", "auth", "restablecer-password"]
+            }
+          }
+        },
+        {
+          "name": "07. Autenticación con Google (IdToken)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idToken\": \"PEGAR_AQUI_EL_ID_TOKEN_DE_GOOGLE\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrlAuth}}/api/auth/google",
+              "host": ["{{baseUrlAuth}}"],
+              "path": ["api", "auth", "google"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Usuarios.Api",
+      "item": [
+        {
+          "name": "08. Ver perfil propio",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Perfil propio obtenido (200)', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrlUsuarios}}/api/perfiles/mio",
+              "host": ["{{baseUrlUsuarios}}"],
+              "path": ["api", "perfiles", "mio"]
+            }
+          }
+        },
+        {
+          "name": "09. Editar perfil propio",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Perfil actualizado (200)', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"telefono\": \"0991234567\",\n  \"ciudad\": \"Quito\",\n  \"direccion\": \"Av. Amazonas y Naciones Unidas\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrlUsuarios}}/api/perfiles/mio",
+              "host": ["{{baseUrlUsuarios}}"],
+              "path": ["api", "perfiles", "mio"]
+            }
+          }
+        },
+        {
+          "name": "10. Ver perfil sin token (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Sin token debe retornar 401 Unauthorized', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrlUsuarios}}/api/perfiles/mio",
+              "host": ["{{baseUrlUsuarios}}"],
+              "path": ["api", "perfiles", "mio"]
+            }
+          }
+        },
+        {
+          "name": "11. Ver perfil ajeno (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Perfil de otro usuario debe retornar 403 Forbidden', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrlUsuarios}}/api/perfiles/{{otroUsuarioId}}",
+              "host": ["{{baseUrlUsuarios}}"],
+              "path": ["api", "perfiles", "{{otroUsuarioId}}"]
+            }
+          }
+        },
+        {
+          "name": "12. Listar todos los perfiles (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Admin lista perfiles (200)', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{tokenAdmin}}", "type": "string" }]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrlUsuarios}}/api/perfiles",
+              "host": ["{{baseUrlUsuarios}}"],
+              "path": ["api", "perfiles"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Admin",
+      "item": [
+        {
+          "name": "00. Login Administrador (obtiene tokenAdmin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Login Admin exitoso (200)', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "var json = pm.response.json();",
+                  "if (json && json.token) {",
+                  "    pm.environment.set('tokenAdmin', json.token);",
+                  "    pm.collectionVariables.set('tokenAdmin', json.token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@sistema.com\",\n  \"password\": \"<TU_PASSWORD_ADMIN>\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrlAuth}}/api/auth/login",
+              "host": ["{{baseUrlAuth}}"],
+              "path": ["api", "auth", "login"]
+            }
+          }
+        },
+        {
+          "name": "13. Listar usuarios",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Lista de usuarios obtenida (200)', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{tokenAdmin}}", "type": "string" }]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrlAuth}}/api/admin/usuarios",
+              "host": ["{{baseUrlAuth}}"],
+              "path": ["api", "admin", "usuarios"]
+            }
+          }
+        },
+        {
+          "name": "14. Asignar rol a usuario",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Rol asignado (200)', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{tokenAdmin}}", "type": "string" }]
+            },
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usuarioId\": \"{{usuarioId}}\",\n  \"rol\": \"Administrador\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrlAuth}}/api/admin/asignar-rol",
+              "host": ["{{baseUrlAuth}}"],
+              "path": ["api", "admin", "asignar-rol"]
+            }
+          }
+        },
+        {
+          "name": "15. Habilitar / Deshabilitar cuenta",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Estado actualizado (200)', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{tokenAdmin}}", "type": "string" }]
+            },
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usuarioId\": \"{{usuarioId}}\",\n  \"activo\": false\n}"
+            },
+            "url": {
+              "raw": "{{baseUrlAuth}}/api/admin/cambiar-estado",
+              "host": ["{{baseUrlAuth}}"],
+              "path": ["api", "admin", "cambiar-estado"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Notificaciones.Api",
+      "item": [
+        {
+          "name": "16. Historial de envíos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Historial obtenido (200)', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrlNotificaciones}}/api/notificaciones/historial",
+              "host": ["{{baseUrlNotificaciones}}"],
+              "path": ["api", "notificaciones", "historial"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Pruebas de error",
+      "item": [
+        {
+          "name": "Error 01. Registro con Usuarios.Api caído",
+          "description": "Detener Usuarios.Api antes de ejecutar esta petición para verificar el manejo de fallos de comunicación interna.",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombres\": \"Usuario\",\n  \"apellidos\": \"SinPerfil\",\n  \"email\": \"fallo.usuarios@correo.com\",\n  \"password\": \"Clave123!\",\n  \"confirmPassword\": \"Clave123!\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrlAuth}}/api/auth/registro",
+              "host": ["{{baseUrlAuth}}"],
+              "path": ["api", "auth", "registro"]
+            }
+          }
+        },
+        {
+          "name": "Error 02. Recuperación con Notificaciones.Api caído",
+          "description": "Detener Notificaciones.Api antes de ejecutar esta petición para verificar que Auth.Api maneja el fallo sin caerse.",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"luis.prueba@correo.com\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrlAuth}}/api/auth/recuperar-password",
+              "host": ["{{baseUrlAuth}}"],
+              "path": ["api", "auth", "recuperar-password"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

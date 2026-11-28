@@ -1,0 +1,51 @@
+# Compilados
+bin/
+obj/
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Secretos y configuración local
+secrets.json
+appsettings.Development.json
+appsettings.Local.json
+
+# User Secrets (manejados por dotnet user-secrets)
+# Los secrets se guardan en %APPDATA%\Microsoft\UserSecrets, NO en el repo
+
+# NuGet
+*.nupkg
+*.snupkg
+.nuget/packages/
+packages/
+
+# Logs
+*.log
+logs/
+
+# Cobertura de pruebas
+coverage/
+*.coverage
+*.coveragexml
+
+# Publicaciones
+publish/
+out/
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Rider / JetBrains
+.idea/
+
+# Node (si usas algún frontend)
+node_modules/
+
+# Docker
+docker-compose.override.yml
