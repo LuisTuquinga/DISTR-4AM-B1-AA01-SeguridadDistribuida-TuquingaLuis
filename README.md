@@ -1,169 +1,109 @@
-# DISTR-4AM-B1-AA01-SeguridadDistribuida-TuquingaLuis
+# AA01: Sistema Distribuido de Autenticación y Seguridad
 
-Sistema distribuido de **autenticación, gestión de perfiles de usuario y notificaciones por correo** construido con **.NET 9** y **SQL Server**, aplicando seguridad basada en **ASP.NET Core Identity**, **JWT (JSON Web Tokens)**, **Google OAuth 2.0 / OpenID Connect** y **API Key** para comunicación interna entre microservicios.
+**Carrera:** Desarrollo de Software  
+**Materia:** Aplicaciones Distribuidas – Unidad 1 – AA01  
+**Estudiante:** Luis Tuquinga  
 
 ---
 
-## Arquitectura del Sistema
+## Descripción
 
-El proyecto sigue una arquitectura de microservicios con base de datos independiente por servicio (*Database per Service*):
+Implementación del módulo distribuido de autenticación, seguridad y gestión de usuarios mediante 3 microservicios independientes en **ASP.NET Core Web API (.NET 9)** y **SQL Server**, cada uno con su propia base de datos (sin compartir `DbContext` ni claves foráneas entre bases). La comunicación entre servicios se realiza vía HTTP/JSON utilizando `IHttpClientFactory`.
 
-| Microservicio | Puerto | Base de Datos | Responsabilidad |
-| :--- | :---: | :--- | :--- |
-| **Auth.Api** | `5100` | `AuthDB` | Registro, login, emisión de JWT, roles, administración de cuentas, recuperación de contraseña y Google OAuth. |
-| **Usuarios.Api** | `5200` | `UsuariosDB` | Gestión de perfiles de usuario (consulta, edición propia y listado para administradores). |
-| **Notificaciones.Api** | `5300` | `NotificacionesDB` | Envío de correos electrónicos vía SMTP (Gmail) y registro del historial de notificaciones. |
+---
 
-### Diagrama ASCII
+## Arquitectura
 
-```text
-                       [ Cliente / Postman / Swagger ]
-                                      |
-         +----------------------------+----------------------------+
-         |                            |                            |
-         v (5100)                     v (5200)                     v (5300)
-+-----------------+          +-----------------+          +---------------------+
-|    Auth.Api     | -------> |  Usuarios.Api   |          | Notificaciones.Api  |
-|  Identity + JWT | X-Api-Key|  Perfiles (JWT) |          |   SMTP + Historial  |
-+--------+--------+          +--------+--------+          +----------+----------+
-         |                            |                              ^
-         |                            |        X-Api-Key             |
-         +----------------------------+------------------------------+
-         |                            |                              |
-         v                            v                              v
-   [ AuthDB ]                  [ UsuariosDB ]               [ NotificacionesDB ]
+```
+               Navegador / Postman
+                        │
+        ┌───────────────┼───────────────┐
+        ▼               ▼               ▼
+    Auth.Api       Usuarios.Api   Notificaciones.Api
+  Puerto: 5100     Puerto: 5200     Puerto: 5300
+  BD: AuthDB       BD: UsuariosDB   BD: NotificacionesDB
+        │                               ▲
+        └───────── HTTP / JSON ─────────┘
+         (X-Api-Key / IHttpClientFactory)
 ```
 
-Para más detalle sobre el flujo de seguridad, ver [diagrama_arquitectura.md](diagrama_arquitectura.md).
+- **Auth.Api (`AuthDB`):** Registro, login local, bloqueo por intentos fallidos, JWT firmado, roles (`Cliente`, `Administrador`), recuperación de contraseña, Google / OpenID Connect y administración de cuentas.
+- **Usuarios.Api (`UsuariosDB`):** Creación interna de perfiles, consulta/edición de perfil propio con validación de propietario mediante JWT e historial de cambios.
+- **Notificaciones.Api (`NotificacionesDB`):** Envío real de correos por SMTP (Gmail) y registro de envíos sin almacenar tokens de recuperación.
 
 ---
 
-## Endpoints Principales
+## Bases de Datos y Migraciones
 
-### Auth.Api (`http://localhost:5100`)
-
-| Método | Ruta | Auth | Descripción |
-| :--- | :--- | :--- | :--- |
-| `POST` | `/api/auth/registro` | Pública | Registra usuario, crea perfil en `Usuarios.Api` y envía correo de bienvenida. |
-| `POST` | `/api/auth/login` | Pública | Valida credenciales y devuelve el token JWT. |
-| `POST` | `/api/auth/cambiar-password` | JWT | Cambia la contraseña del usuario autenticado. |
-| `POST` | `/api/auth/recuperar-password` | Pública | Genera token de recuperación y lo envía por correo vía `Notificaciones.Api`. |
-| `POST` | `/api/auth/restablecer-password` | Pública | Restablece la contraseña usando el token recibido. |
-| `POST` | `/api/auth/google` | Pública | Valida un `IdToken` de Google y emite un JWT propio del sistema. |
-| `GET` | `/api/auth/google-login` | Pública | Inicia el flujo OAuth web con Google. |
-| `GET` | `/api/auth/google-callback` | Pública | Callback de Google OAuth que devuelve el JWT generado. |
-| `GET` | `/api/admin/usuarios` | Admin (JWT) | Lista todos los usuarios registrados. |
-| `PUT` | `/api/admin/asignar-rol` | Admin (JWT) | Asigna un rol (`Usuario` o `Administrador`) a un usuario. |
-| `PUT` | `/api/admin/cambiar-estado` | Admin (JWT) | Habilita o deshabilita una cuenta (`Activo: true/false`). |
-
-### Usuarios.Api (`http://localhost:5200`)
-
-| Método | Ruta | Auth | Descripción |
-| :--- | :--- | :--- | :--- |
-| `POST` | `/api/perfiles/interno` | `X-Api-Key` | Endpoint interno llamado por `Auth.Api` al registrar un usuario. |
-| `GET` | `/api/perfiles/mio` | JWT | Devuelve el perfil del usuario autenticado. |
-| `PUT` | `/api/perfiles/mio` | JWT | Actualiza teléfono, ciudad y dirección del usuario autenticado. |
-| `GET` | `/api/perfiles/{usuarioId}` | JWT | Obtiene un perfil por ID (solo el dueño o un `Administrador`; si es ajeno devuelve `403`). |
-| `GET` | `/api/perfiles` | Admin (JWT) | Lista todos los perfiles de usuario. |
-
-### Notificaciones.Api (`http://localhost:5300`)
-
-| Método | Ruta | Auth | Descripción |
-| :--- | :--- | :--- | :--- |
-| `POST` | `/api/notificaciones/enviar` | `X-Api-Key` | Endpoint interno para enviar correos vía SMTP y guardar registro. |
-| `GET` | `/api/notificaciones/historial` | Pública / Consulta | Lista el historial de correos enviados y errores registrados. |
-
----
-
-## Requisitos Previos
-
-- [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0)
-- SQL Server (LocalDB o SQL Server Express / Developer)
-- Herramienta EF Core CLI (`dotnet tool install --global dotnet-ef`)
-- Postman (para importar la colección de pruebas)
-
----
-
-## Instalación y Puesta en Marcha
-
-### 1. Crear las bases de datos
-
-Ejecutar el script [BaseDatos_AA01.sql](BaseDatos_AA01.sql) en SQL Server Management Studio (SSMS) o Azure Data Studio para crear `AuthDB`, `UsuariosDB` y `NotificacionesDB`.
-
-*(Nota: También puedes dejar que EF Core cree las bases al aplicar las migraciones si la cadena de conexión apunta a tu instancia).*
-
-### 2. Configurar User Secrets
-
-Los secretos sensibles no están en el repositorio. Configúralos siguiendo [CONFIGURACION_SECRETS.md](CONFIGURACION_SECRETS.md) o ejecutando `dotnet user-secrets` en cada proyecto (`Jwt:Secret`, `ServicioInterno:ApiKey`, `Admin:Email`, `Admin:Password`, `Smtp:Usuario`, `Smtp:Password`, `Google:ClientId` y `Google:ClientSecret`).
-
-### 3. Aplicar Migraciones de Entity Framework Core
-
-Ejecutar en cada microservicio:
+El script inicial para crear las bases de datos está en [`BaseDatos_AA01.sql`](./BaseDatos_AA01.sql).  
+Las tablas se generan aplicando las migraciones de Entity Framework Core en cada proyecto:
 
 ```powershell
-# Auth.Api
-cd Auth.Api
-dotnet ef migrations add InitialCreate
+# En Auth.Api
 dotnet ef database update
 
-# Usuarios.Api
-cd ..\Usuarios.Api
-dotnet ef migrations add InitialCreate
+# En Usuarios.Api
 dotnet ef database update
 
-# Notificaciones.Api
-cd ..\Notificaciones.Api
-dotnet ef migrations add InitialCreate
+# En Notificaciones.Api
 dotnet ef database update
 ```
 
-### 4. Levantar los 3 microservicios
+---
 
-Abrir **3 terminales** (una por microservicio) y ejecutar:
+## Configuración de Secretos (User Secrets)
 
+Por seguridad, ninguna contraseña ni clave privada se guarda en el repositorio. Antes de ejecutar localmente, configurar `dotnet user-secrets` en cada proyecto:
+
+**Auth.Api:**
 ```powershell
-# Terminal 1 - Auth.Api (puerto 5100)
 cd Auth.Api
-dotnet run --urls "http://localhost:5100"
+dotnet user-secrets set "Jwt:Secret" "<CLAVE_SECRETA_JWT_MIN_32_CHARS>"
+dotnet user-secrets set "ServicioInterno:ApiKey" "<API_KEY_INTERNA>"
+dotnet user-secrets set "Admin:Email" "admin@sistema.com"
+dotnet user-secrets set "Admin:Password" "<PASSWORD_ADMIN>"
+dotnet user-secrets set "Google:ClientId" "<GOOGLE_CLIENT_ID>"
+dotnet user-secrets set "Google:ClientSecret" "<GOOGLE_CLIENT_SECRET>"
+```
 
-# Terminal 2 - Usuarios.Api (puerto 5200)
+**Usuarios.Api:**
+```powershell
 cd Usuarios.Api
-dotnet run --urls "http://localhost:5200"
-
-# Terminal 3 - Notificaciones.Api (puerto 5300)
-cd Notificaciones.Api
-dotnet run --urls "http://localhost:5300"
+dotnet user-secrets set "Jwt:Secret" "<CLAVE_SECRETA_JWT_MIN_32_CHARS>"
+dotnet user-secrets set "ServicioInterno:ApiKey" "<API_KEY_INTERNA>"
 ```
 
-Swagger queda disponible en:
-- `http://localhost:5100/swagger`
-- `http://localhost:5200/swagger`
-- `http://localhost:5300/swagger`
+**Notificaciones.Api:**
+```powershell
+cd Notificaciones.Api
+dotnet user-secrets set "Smtp:Usuario" "<CORREO_GMAIL>"
+dotnet user-secrets set "Smtp:Password" "<APP_PASSWORD_GMAIL>"
+dotnet user-secrets set "ServicioInterno:ApiKey" "<API_KEY_INTERNA>"
+```
 
-Al iniciar `Auth.Api` por primera vez, el seeder crea automáticamente los roles `Administrador` y `Usuario`, junto con la cuenta administradora configurada en User Secrets (`Admin:Email` / `Admin:Password`).
+---
+
+## Ejecución y Puertos
+
+| Microservicio | URL Base | Swagger |
+| :--- | :--- | :--- |
+| **Auth.Api** | `http://localhost:5100` | `http://localhost:5100/swagger` |
+| **Usuarios.Api** | `http://localhost:5200` | `http://localhost:5200/swagger` |
+| **Notificaciones.Api** | `http://localhost:5300` | `http://localhost:5300/swagger` |
+
+Para probar el acceso con Google desde el navegador: `http://localhost:5100/index.html` (configurando en Google Cloud Console la URI de redirección `http://localhost:5100/signin-google`).
 
 ---
 
 ## Pruebas en Postman
 
-Importar los dos archivos ubicados en la carpeta `postman/`:
-1. [AA01_SeguridadDistribuida.postman_collection.json](postman/AA01_SeguridadDistribuida.postman_collection.json)
-2. [AA01_Environment.postman_environment.json](postman/AA01_Environment.postman_environment.json)
-
-La colección incluye **16 casos de prueba** organizados por carpetas:
-- **Auth.Api:** registro, login (guarda automáticamente `{{token}}`), registro duplicado, cambiar contraseña, recuperar contraseña, restablecer contraseña y Google Auth.
-- **Usuarios.Api:** ver perfil propio, editar perfil, ver perfil sin token (`401`), ver perfil ajeno (`403`) y listar perfiles como admin.
-- **Admin:** login admin (guarda `{{tokenAdmin}}`), listar usuarios, asignar rol y habilitar/deshabilitar cuenta.
-- **Notificaciones.Api:** consultar historial de envíos.
-- **Pruebas de error:** comportamiento cuando `Usuarios.Api` o `Notificaciones.Api` están caídos durante el registro o recuperación.
+La colección y el entorno sin secretos se encuentran en la carpeta `postman/`:
+- [`AA01_SeguridadDistribuida.postman_collection.json`](./postman/AA01_SeguridadDistribuida.postman_collection.json)
+- [`AA01_Environment.postman_environment.json`](./postman/AA01_Environment.postman_environment.json)
 
 ---
 
-## Notas sobre Google OAuth 2.0
+## Registro de Uso de IA y Fuentes
 
-1. En Google Cloud Console debes crear un **ID de cliente de OAuth** de tipo **Aplicación web**.
-2. Registra como URI de redireccionamiento autorizado:
-   - `http://localhost:5100/api/auth/google-callback`
-   - `http://localhost:5100/signin-google`
-3. Configura `Google:ClientId` y `Google:ClientSecret` en los User Secrets de `Auth.Api`.
-4. Para probar desde el navegador, entra a `http://localhost:5100/api/auth/google-login`. Para probar desde Postman (`POST /api/auth/google`), envía un `IdToken` válido obtenido desde Google OAuth Playground o un frontend con Google Sign-In.
+- Documento Word: [`Registro_Uso_IA_TuquingaLuis_AA01.docx`](./Registro_Uso_IA_TuquingaLuis_AA01.docx)
+- Documento PDF: [`Registro_Uso_IA_TuquingaLuis_AA01.pdf`](./Registro_Uso_IA_TuquingaLuis_AA01.pdf)
