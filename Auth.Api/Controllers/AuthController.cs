@@ -240,7 +240,7 @@ namespace Auth.Api.Controllers
             {
                 var cliente = _httpClientFactory.CreateClient("UsuariosApi");
                 var apiKey = _config["ServicioInterno:ApiKey"];
-                var request = new HttpRequestMessage(HttpMethod.Post, "api/usuarios/interno/crear-perfil");
+                var request = new HttpRequestMessage(HttpMethod.Post, "api/perfiles/interno");
                 request.Headers.Add("X-Api-Key", apiKey);
                 request.Content = JsonContent.Create(new PerfilInternoDto
                 {
@@ -264,7 +264,7 @@ namespace Auth.Api.Controllers
             {
                 var cliente = _httpClientFactory.CreateClient("NotificacionesApi");
                 var apiKey = _config["ServicioInterno:ApiKey"];
-                var request = new HttpRequestMessage(HttpMethod.Post, "api/notificaciones/enviar-correo");
+                var request = new HttpRequestMessage(HttpMethod.Post, "api/notificaciones/enviar");
                 request.Headers.Add("X-Api-Key", apiKey);
                 request.Content = JsonContent.Create(dto);
                 await cliente.SendAsync(request);

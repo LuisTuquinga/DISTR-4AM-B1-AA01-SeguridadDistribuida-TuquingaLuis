@@ -79,8 +79,9 @@ namespace Auth.Api.Controllers
                     return Content("<h3>No se pudo crear el usuario.</h3>", "text/html");
 
                 await _userManager.AddToRoleAsync(usuario, "Cliente");
-                await NotificarUsuariosAsync(usuario);
             }
+
+            await NotificarUsuariosAsync(usuario);
 
             if (!usuario.Activo)
                 return Content("<h3>La cuenta está desactivada.</h3>", "text/html");
@@ -122,7 +123,7 @@ namespace Auth.Api.Controllers
             {
                 var cliente = _httpClientFactory.CreateClient("UsuariosApi");
                 var apiKey = _config["ServicioInterno:ApiKey"];
-                var request = new HttpRequestMessage(HttpMethod.Post, "api/usuarios/interno/crear-perfil");
+                var request = new HttpRequestMessage(HttpMethod.Post, "api/perfiles/interno");
                 request.Headers.Add("X-Api-Key", apiKey);
                 request.Content = JsonContent.Create(new PerfilInternoDto
                 {
